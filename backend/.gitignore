@@ -1,0 +1,47 @@
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Java / Maven
+**/target/
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+# Node.js / React
+**/node_modules/
+**/dist/
+
+# IDE
+.idea/
+.vscode/
+*.iml
+*.iws
+*.ipr
+.classpath
+.project
+.settings/
+.sts4-cache/
+
+# NetBeans
+/nbproject/private/
+/nbbuild/
+/.nb-gradle/
+
+# Local storage and uploaded files
+design-marketplace-storage/
+uploads/
+
+# Application secrets
+**/application-secret.properties
+
+# Logs and temporary files
+*.log
+*.tmp
+*.swp
+*.bak
+
+# Operating system
+.DS_Store
+Thumbs.db

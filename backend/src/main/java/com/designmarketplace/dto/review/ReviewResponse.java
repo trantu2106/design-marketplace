@@ -1,0 +1,14 @@
+package com.designmarketplace.dto.review;
+
+import java.time.LocalDateTime;
+
+public record ReviewResponse(
+        Long id,
+        Long customerId,
+        Long productId,
+        Integer rating,
+        String comment,
+        LocalDateTime createdAt,
+        LocalDateTime updatedAt
+) {
+}

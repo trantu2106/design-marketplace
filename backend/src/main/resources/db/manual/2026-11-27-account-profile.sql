@@ -1,0 +1,3 @@
+ALTER TABLE accounts
+    ADD COLUMN gender VARCHAR(10) NULL,
+    ADD COLUMN username_changed BOOLEAN NOT NULL DEFAULT FALSE;

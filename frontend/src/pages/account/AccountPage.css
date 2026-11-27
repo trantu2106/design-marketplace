@@ -1,0 +1,213 @@
+.account-page-container {
+    width: 100%;
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 28px 24px 40px;
+    box-sizing: border-box;
+}
+
+.account-profile-title {
+    margin: 0 0 24px;
+    color: #0f172a;
+    font-size: 30px;
+    font-weight: 700;
+    line-height: 1.25;
+    text-align: center;
+}
+
+.account-profile-card {
+    width: 100%;
+    max-width: 940px;
+    margin: 0 auto;
+    overflow: hidden;
+    border: 1px solid #e2e8f0;
+    background: #fff;
+    box-shadow: 0 1px 3px rgb(15 23 42 / 8%);
+}
+
+.account-profile-card-header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 18px 28px;
+    border-bottom: 1px solid #e2e8f0;
+    background: linear-gradient(90deg, #f0f9ff, #fff 55%, #eef2ff);
+}
+
+.account-profile-avatar {
+    display: grid;
+    width: 48px;
+    height: 48px;
+    flex: none;
+    place-items: center;
+    color: #0369a1;
+    background: #fff;
+    border: 1px solid #e0f2fe;
+}
+
+.account-profile-fields {
+    width: 100%;
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 30px 24px;
+    box-sizing: border-box;
+}
+
+.account-profile-row {
+    display: grid;
+    grid-template-columns: 170px minmax(0, 540px);
+    justify-content: center;
+    align-items: center;
+    gap: 24px;
+    margin-bottom: 22px;
+    padding-bottom: 22px;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.account-profile-label {
+    color: #64748b;
+    font-size: 14px;
+    font-weight: 500;
+    text-align: right;
+}
+
+.account-page .account-profile-input,
+.account-page .account-profile-select {
+    display: block;
+    width: 100%;
+    max-width: 540px;
+    height: 44px;
+    box-sizing: border-box;
+    padding: 0 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 0;
+    color: #0f172a;
+    background: #fff;
+    font: inherit;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.account-page .account-profile-input:focus,
+.account-page .account-profile-select:focus {
+    border-color: #0284c7;
+    box-shadow: 0 0 0 2px rgb(2 132 199 / 15%);
+}
+
+.account-page .account-profile-input:disabled {
+    color: #64748b;
+    background: #f1f5f9;
+}
+
+.account-profile-gender {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 24px;
+    min-height: 44px;
+}
+
+.account-profile-gender label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: #334155;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.account-profile-gender input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: #0284c7;
+}
+
+.account-profile-dates {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    width: 100%;
+    max-width: 540px;
+}
+
+.account-page .account-profile-save {
+    min-width: 112px;
+    height: 46px;
+    padding: 0 24px;
+    border: 0;
+    border-radius: 0;
+    color: #fff;
+    background: #f0442d;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.account-page .account-profile-save:hover {
+    background: #dc3824;
+}
+
+.account-page .account-profile-save:disabled {
+    cursor: wait;
+    opacity: 0.65;
+}
+
+.account-profile-save-row {
+    display: grid;
+    grid-template-columns: 170px minmax(0, 540px);
+    justify-content: center;
+    gap: 24px;
+    width: 100%;
+    max-width: 820px;
+    margin: 0 auto;
+}
+
+.account-profile-save-section {
+    padding: 18px 24px 24px;
+    border-top: 1px solid #e2e8f0;
+    background: #f8fafc;
+}
+
+@media (max-width: 700px) {
+    .account-page-container {
+        padding: 22px 14px 32px;
+    }
+
+    .account-profile-title {
+        font-size: 25px;
+    }
+
+    .account-profile-card-header {
+        padding: 16px 18px;
+    }
+
+    .account-profile-fields {
+        padding: 24px 18px;
+    }
+
+    .account-profile-row {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+        margin-bottom: 18px;
+        padding-bottom: 18px;
+    }
+
+    .account-profile-label {
+        text-align: left;
+    }
+
+    .account-profile-dates {
+        gap: 8px;
+    }
+
+    .account-profile-save-section {
+        padding: 16px 18px;
+    }
+
+    .account-profile-save-row {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+    }
+}
