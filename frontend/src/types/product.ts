@@ -13,6 +13,8 @@ export interface ProductResponse {
   employeeId: number;
   imageUrl: string | null;
   sourceAvailable: boolean;
+  sourceFileSizeBytes: number | null;
+  sourceMimeType: string | null;
   moderationStatus: ModerationStatus;
   sellingStatus: ProductStatus;
   rejectionReason?: string | null;

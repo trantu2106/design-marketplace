@@ -24,6 +24,8 @@ import {
     EmployeeProductsPage,
     EmployeeProductEditPage,
 } from "../pages/employee/EmployeeProductsPage";
+import { EmployeeOrdersPage } from "../pages/employee/EmployeeOrdersPage";
+import { EmployeeReviewsPage } from "../pages/employee/EmployeeReviewsPage";
 import type { AccountResponse } from "@/types/auth";
 
 type AuthCheck = "checking" | "authenticated" | "unauthenticated" | "error";
@@ -119,6 +121,8 @@ export function AppRouter() {
                 <Route path="products" element={<EmployeeProductsPage />} />
                 <Route path="products/new" element={<EmployeeProductSubmissionPage />} />
                 <Route path="products/:id/edit" element={<EmployeeProductEditPage />} />
+                <Route path="orders" element={<EmployeeOrdersPage />} />
+                <Route path="reviews" element={<EmployeeReviewsPage />} />
             </Route>
             <Route
                 path="/admin"

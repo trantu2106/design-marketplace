@@ -15,6 +15,8 @@ const navigation = {
     EMPLOYEE: [
         { to: "/employee/products", label: "Sản phẩm của tôi" },
         { to: "/employee/products/new", label: "Đăng sản phẩm" },
+        { to: "/employee/orders", label: "Quản lý đơn hàng" },
+        { to: "/employee/reviews", label: "Quản lý đánh giá" },
     ],
 };
 

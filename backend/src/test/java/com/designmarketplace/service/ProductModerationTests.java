@@ -2,6 +2,7 @@ package com.designmarketplace.service;
 
 import com.designmarketplace.dto.product.ProductUpdateRequest;
 import com.designmarketplace.dto.product.ProductRequest;
+import com.designmarketplace.dto.product.ProductResponse;
 import com.designmarketplace.entity.Account;
 import com.designmarketplace.entity.Category;
 import com.designmarketplace.entity.Product;
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.util.Optional;
@@ -29,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -132,6 +135,31 @@ class ProductModerationTests {
         when(productRepository.findById(10L)).thenReturn(Optional.of(product));
 
         assertThrows(ResourceNotFoundException.class, () -> productService.getProductById(10L));
+    }
+
+    @Test
+    void productResponseIncludesSourceAssetSizeAndMimeType() {
+        Product product = productWithStatus(ModerationStatus.APPROVED);
+        product.setSellingStatus(ProductStatus.ON_SALE);
+        ReflectionTestUtils.setField(product, "id", 10L);
+        ProductAsset sourceAsset = new ProductAsset();
+        sourceAsset.setFileSize(250000L);
+        sourceAsset.setMimeType("application/pdf");
+        when(productRepository.findById(10L)).thenReturn(Optional.of(product));
+        when(productAssetRepository.findFirstByProduct_IdAndAssetTypeOrderByIdAsc(
+                10L,
+                ProductAsset.ASSET_TYPE_PREVIEW
+        )).thenReturn(Optional.empty());
+        when(productAssetRepository.findFirstByProduct_IdAndAssetTypeOrderByIdAsc(
+                10L,
+                ProductAsset.ASSET_TYPE_SOURCE
+        )).thenReturn(Optional.of(sourceAsset));
+
+        ProductResponse response = productService.getProductById(10L);
+
+        assertEquals(250000L, response.getSourceFileSizeBytes());
+        assertEquals("application/pdf", response.getSourceMimeType());
+        assertTrue(response.isSourceAvailable());
     }
 
     @Test

@@ -2,9 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import {
     ArrowLeft,
     ShoppingCart,
+    Star,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import Header from "@/components/layout/header";
 import ProductCard from "@/components/products/productCard";
 import { ProductImage } from "@/components/products/ProductImage";
@@ -12,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { addToCart } from "@/services/cartService";
 import { getProductById, getProducts } from "@/services/productService";
 import type { ProductResponse } from "@/types/product";
+import { getProductReviews, type ProductReview } from "@/services/reviewService";
 
 type DetailTab = "description" | "reviews" | "related";
 
@@ -21,6 +23,28 @@ const formatPrice = (price: number) =>
         currency: "VND",
         maximumFractionDigits: 0,
     }).format(price);
+
+const formatReviewDate = (value: string) => {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime())
+        ? "—"
+        : new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium" }).format(date);
+};
+
+function formatFileSize(value: number | null) {
+    if (value === null || !Number.isFinite(value) || value < 0) return "Chưa có thông tin";
+    if (value < 1000) return `${value} B`;
+
+    const units = ["KB", "MB", "GB", "TB"];
+    let size = value;
+    let unitIndex = -1;
+    do {
+        size /= 1000;
+        unitIndex += 1;
+    } while (size >= 1000 && unitIndex < units.length - 1);
+
+    return `${new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 }).format(size)} ${units[unitIndex]}`;
+}
 
 function ProductDetailLoading() {
     return (
@@ -41,10 +65,13 @@ function ProductDetailLoading() {
 
 export function ProductDetailPage() {
     const navigate = useNavigate();
+    const [searchParams] = useSearchParams();
     const { id } = useParams();
     const productId = Number(id);
     const hasValidId = Number.isSafeInteger(productId) && productId > 0;
-    const [activeTab, setActiveTab] = useState<DetailTab>("description");
+    const [activeTab, setActiveTab] = useState<DetailTab>(
+        searchParams.get("tab") === "reviews" ? "reviews" : "description",
+    );
     const [actionMessage, setActionMessage] = useState("");
 
     const {
@@ -67,6 +94,12 @@ export function ProductDetailPage() {
             page: 0,
         }),
         enabled: activeTab === "related" && Boolean(product),
+    });
+
+    const reviewsQuery = useQuery({
+        queryKey: ["product-reviews", productId],
+        queryFn: () => getProductReviews(productId),
+        enabled: activeTab === "reviews" && hasValidId,
     });
 
     const handlePurchaseAction = async (
@@ -113,6 +146,10 @@ export function ProductDetailPage() {
                     actionMessage={actionMessage}
                     relatedProducts={relatedQuery.data?.content.filter((item) => item.id !== product.id) ?? []}
                     isRelatedLoading={relatedQuery.isLoading}
+                    reviews={reviewsQuery.data?.content ?? []}
+                    reviewsLoading={reviewsQuery.isLoading}
+                    reviewsError={reviewsQuery.isError}
+                    onRetryReviews={() => void reviewsQuery.refetch()}
                     onTabSelect={setActiveTab}
                     onAction={handlePurchaseAction}
                 />
@@ -127,6 +164,10 @@ interface ProductDetailContentProps {
     actionMessage: string;
     relatedProducts: Awaited<ReturnType<typeof getProducts>>["content"];
     isRelatedLoading: boolean;
+    reviews: ProductReview[];
+    reviewsLoading: boolean;
+    reviewsError: boolean;
+    onRetryReviews: () => void;
     onTabSelect: (tab: DetailTab) => void;
     onAction: (action: "cart" | "buy", product: ProductResponse) => void;
 }
@@ -137,6 +178,10 @@ function ProductDetailContent({
     actionMessage,
     relatedProducts,
     isRelatedLoading,
+    reviews,
+    reviewsLoading,
+    reviewsError,
+    onRetryReviews,
     onTabSelect,
     onAction,
 }: ProductDetailContentProps) {
@@ -228,13 +273,68 @@ function ProductDetailContent({
                             <p className="mt-3 whitespace-pre-line text-sm leading-6 text-slate-600">
                                 {product.description || "Chưa có mô tả."}
                             </p>
+                            <div className="mt-5 space-y-3 border-t border-slate-100 pt-4">
+                                <h3 className="font-semibold text-slate-900">Thông tin file tải về</h3>
+                                <DetailInfo label="Dung lượng">
+                                    {product.sourceAvailable
+                                        ? formatFileSize(product.sourceFileSizeBytes)
+                                        : "Chưa có file source"}
+                                </DetailInfo>
+                                <DetailInfo label="Loại file">
+                                    {product.sourceAvailable
+                                        ? product.sourceMimeType || "Chưa có thông tin"
+                                        : "Chưa có file source"}
+                                </DetailInfo>
+                            </div>
                         </div>
                     )}
 
                     {activeTab === "reviews" && (
-                        <p className="py-8 text-center text-sm text-slate-500">
-                            Chưa có API để tải đánh giá từ hệ thống.
-                        </p>
+                        reviewsLoading ? (
+                            <p className="py-8 text-center text-sm text-slate-500">Đang tải đánh giá...</p>
+                        ) : reviewsError ? (
+                            <div className="py-8 text-center text-sm text-red-700" role="alert">
+                                Không thể tải đánh giá.
+                                <button type="button" className="ml-2 font-semibold underline" onClick={onRetryReviews}>
+                                    Thử lại
+                                </button>
+                            </div>
+                        ) : reviews.length === 0 ? (
+                            <p className="py-8 text-center text-sm text-slate-500">
+                                Sản phẩm chưa có đánh giá.
+                            </p>
+                        ) : (
+                            <div className="max-w-3xl divide-y divide-slate-100">
+                                {reviews.map((review) => (
+                                    <article key={review.id} className="py-4 first:pt-0">
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <p className="font-semibold text-slate-900">{review.customerName}</p>
+                                            <time className="text-xs text-slate-500" dateTime={review.createdAt}>
+                                                {formatReviewDate(review.createdAt)}
+                                            </time>
+                                        </div>
+                                        <div className="mt-2 flex items-center gap-0.5" aria-label={`${review.rating} trên 5 sao`}>
+                                            {[1, 2, 3, 4, 5].map((star) => (
+                                                <Star
+                                                    key={star}
+                                                    className={`size-4 ${
+                                                        star <= review.rating
+                                                            ? "fill-amber-400 text-amber-400"
+                                                            : "text-slate-300"
+                                                    }`}
+                                                    aria-hidden="true"
+                                                />
+                                            ))}
+                                        </div>
+                                        {review.comment && (
+                                            <p className="mt-2 whitespace-pre-line text-sm leading-6 text-slate-600">
+                                                {review.comment}
+                                            </p>
+                                        )}
+                                    </article>
+                                ))}
+                            </div>
+                        )
                     )}
 
                     {activeTab === "related" && (

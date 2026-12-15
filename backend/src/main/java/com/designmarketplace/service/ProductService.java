@@ -453,11 +453,15 @@ public class ProductService {
                         )
                         .map(asset -> "/products/" + product.getId() + "/image")
                         .orElse(null));
-        response.setSourceAvailable(product.getId() != null
-                && productAssetRepository.findFirstByProduct_IdAndAssetTypeOrderByIdAsc(
+        ProductAsset sourceAsset = product.getId() == null
+                ? null
+                : productAssetRepository.findFirstByProduct_IdAndAssetTypeOrderByIdAsc(
                         product.getId(),
                         ProductAsset.ASSET_TYPE_SOURCE
-                ).isPresent());
+                ).orElse(null);
+        response.setSourceAvailable(sourceAsset != null);
+        response.setSourceFileSizeBytes(sourceAsset == null ? null : sourceAsset.getFileSize());
+        response.setSourceMimeType(sourceAsset == null ? null : sourceAsset.getMimeType());
 
         response.setCreatedAt(product.getCreatedAt());
         response.setUpdatedAt(product.getUpdatedAt());

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ShoppingBag, Trash2 } from "lucide-react";
+import { ArrowLeft, Download, Headset, ShieldCheck, ShoppingBag, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Header from "@/components/layout/header";
@@ -180,14 +180,27 @@ export function CartPage() {
                             >
                                 Tiếp tục mua sắm
                             </Button>
-                            <div className="mt-4 space-y-3 border-t border-slate-200 pt-4 text-xs text-slate-600">
-                                <p className="flex items-center gap-2">
-                                    <span className="text-sky-700">↓</span>
-                                    Tải file ngay sau khi thanh toán
+                            <div className="mt-4 space-y-4 border-t border-slate-200 pt-4 text-xs text-slate-600">
+                                <p className="flex items-center gap-3">
+                                    <Download className="size-6 shrink-0 text-sky-700" aria-hidden="true" />
+                                    <span>
+                                        <span className="block font-semibold text-slate-800">Tải về ngay sau khi thanh toán</span>
+                                        <span className="mt-0.5 block">Nhận file thiết kế ngay lập tức</span>
+                                    </span>
                                 </p>
-                                <p className="flex items-center gap-2">
-                                    <span className="text-sky-700">✓</span>
-                                    Đảm bảo chất lượng sản phẩm
+                                <p className="flex items-center gap-3">
+                                    <ShieldCheck className="size-6 shrink-0 text-sky-700" aria-hidden="true" />
+                                    <span>
+                                        <span className="block font-semibold text-slate-800">Đảm bảo chất lượng</span>
+                                        <span className="mt-0.5 block">Sản phẩm đúng như mô tả</span>
+                                    </span>
+                                </p>
+                                <p className="flex items-center gap-3">
+                                    <Headset className="size-6 shrink-0 text-sky-700" aria-hidden="true" />
+                                    <span>
+                                        <span className="block font-semibold text-slate-800">Hỗ trợ 24/7</span>
+                                        <span className="mt-0.5 block">Luôn sẵn sàng hỗ trợ bạn</span>
+                                    </span>
                                 </p>
                             </div>
                         </aside>

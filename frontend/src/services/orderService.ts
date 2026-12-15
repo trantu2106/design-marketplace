@@ -24,6 +24,19 @@ export interface Order {
     items: OrderLine[];
 }
 
+export interface EmployeeOrder {
+    orderItemId: number;
+    orderId: number;
+    orderCode: string;
+    customerName: string | null;
+    productId: number;
+    productName: string;
+    unitPrice: number;
+    status: OrderStatus;
+    createdAt: string;
+    paidAt: string | null;
+}
+
 export interface AdminReport {
     paidRevenue: number;
     totalOrders: number;
@@ -49,6 +62,14 @@ export async function getMyOrders(params: {
     size: number;
 }): Promise<PageResponse<Order>> {
     const response = await api.get<PageResponse<Order>>("/orders", { params });
+    return response.data;
+}
+
+export async function getEmployeeOrders(params: {
+    page: number;
+    size: number;
+}): Promise<PageResponse<EmployeeOrder>> {
+    const response = await api.get<PageResponse<EmployeeOrder>>("/employee/orders", { params });
     return response.data;
 }
 

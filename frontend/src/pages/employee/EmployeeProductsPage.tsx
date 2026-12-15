@@ -1,6 +1,6 @@
 import axios from "axios";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ProductImage } from "@/components/products/ProductImage";
 import { Button } from "@/components/ui/button";
@@ -182,8 +182,10 @@ export function EmployeeProductSubmissionPage() {
     const [price, setPrice] = useState("");
     const [description, setDescription] = useState("");
     const [image, setImage] = useState<File | null>(null);
+    const imageInputRef = useRef<HTMLInputElement>(null);
     const [imageError, setImageError] = useState("");
     const [source, setSource] = useState<File | null>(null);
+    const sourceInputRef = useRef<HTMLInputElement>(null);
     const [sourceError, setSourceError] = useState("");
     const imagePreviewUrl = useMemo(
         () => image ? URL.createObjectURL(image) : null,
@@ -255,6 +257,18 @@ export function EmployeeProductSubmissionPage() {
         }
         setSource(selectedSource);
         setSourceError("");
+    };
+
+    const clearImageSelection = () => {
+        setImage(null);
+        setImageError("");
+        if (imageInputRef.current) imageInputRef.current.value = "";
+    };
+
+    const clearSourceSelection = () => {
+        setSource(null);
+        setSourceError("");
+        if (sourceInputRef.current) sourceInputRef.current.value = "";
     };
 
     const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -362,6 +376,7 @@ export function EmployeeProductSubmissionPage() {
                     </label>
                     <input
                         id="product-image"
+                        ref={imageInputRef}
                         type="file"
                         accept="image/jpeg,image/png"
                         required
@@ -371,11 +386,16 @@ export function EmployeeProductSubmissionPage() {
                     <p className="mt-1 text-xs text-slate-500">JPG hoặc PNG, tối đa 5 MB.</p>
                     {imageError && <p className="mt-1 text-sm text-red-700" role="alert">{imageError}</p>}
                     {imagePreviewUrl && (
-                        <img
-                            src={imagePreviewUrl}
-                            alt="Xem trước ảnh sản phẩm"
-                            className="mt-3 max-h-64 max-w-full border border-slate-200 object-contain"
-                        />
+                        <div className="mt-3 flex flex-wrap items-start gap-3">
+                            <img
+                                src={imagePreviewUrl}
+                                alt="Xem trước ảnh sản phẩm"
+                                className="max-h-64 max-w-full border border-slate-200 object-contain"
+                            />
+                            <Button type="button" variant="outline" size="sm" onClick={clearImageSelection}>
+                                Xóa ảnh
+                            </Button>
+                        </div>
                     )}
                 </div>
 
@@ -385,6 +405,7 @@ export function EmployeeProductSubmissionPage() {
                     </label>
                     <input
                         id="product-source"
+                        ref={sourceInputRef}
                         type="file"
                         accept=".psd,.ai,.eps,.pdf,.svg,.zip"
                         required
@@ -394,7 +415,16 @@ export function EmployeeProductSubmissionPage() {
                     <p className="mt-1 text-xs text-slate-500">
                         PSD, AI, EPS, PDF, SVG hoặc ZIP; tối đa 100 MB. File sẽ được giữ riêng tư.
                     </p>
-                    {source && <p className="mt-1 text-xs text-slate-600">Đã chọn: {source.name}</p>}
+                    {source && (
+                        <div className="mt-1 flex flex-wrap items-center gap-2">
+                            <p className="text-xs text-slate-600">
+                                Đã chọn: {source.name}
+                            </p>
+                            <Button type="button" variant="outline" size="sm" onClick={clearSourceSelection}>
+                                Xóa file
+                            </Button>
+                        </div>
+                    )}
                     {sourceError && <p className="mt-1 text-sm text-red-700" role="alert">{sourceError}</p>}
                 </div>
 
@@ -538,6 +568,7 @@ export function EmployeeProductEditPage() {
                             className="mt-1 w-full border border-slate-300 px-3 py-2 text-sm outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20"
                         />
                     </label>
+
                     {updateMutation.error && (
                         <p className="text-sm text-red-700" role="alert">
                             {getErrorMessage(updateMutation.error, "Không thể cập nhật sản phẩm.")}

@@ -6,6 +6,9 @@ import com.designmarketplace.entity.Cart;
 import com.designmarketplace.entity.CartItem;
 import com.designmarketplace.entity.Category;
 import com.designmarketplace.entity.Product;
+import com.designmarketplace.entity.Order;
+import com.designmarketplace.entity.OrderItem;
+import com.designmarketplace.entity.Review;
 import com.designmarketplace.enums.ModerationStatus;
 import com.designmarketplace.enums.ProductStatus;
 import com.designmarketplace.repository.AccountRepository;
@@ -17,6 +20,7 @@ import com.designmarketplace.repository.OrderItemRepository;
 import com.designmarketplace.repository.PaymentRepository;
 import com.designmarketplace.repository.ProductAssetRepository;
 import com.designmarketplace.repository.ProductRepository;
+import com.designmarketplace.repository.ReviewRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -63,7 +67,13 @@ class OrderServiceTests {
     private ProductAssetRepository productAssetRepository;
 
     @Autowired
+    private ReviewRepository reviewRepository;
+
+    @Autowired
     private OrderService orderService;
+
+    @Autowired
+    private ReviewService reviewService;
 
     @Autowired
     private AdminReportService adminReportService;
@@ -150,5 +160,95 @@ class OrderServiceTests {
                 "PAID",
                 PageRequest.of(0, 10)
         ).getTotalElements());
+    }
+
+    @Test
+    void employeeManagementShowsOnlyOrdersAndReviewsForTheirProducts() {
+        Account employee = new Account();
+        employee.setUsername("employee-test-" + UUID.randomUUID());
+        employee.setPassword("not-used-by-this-test");
+        employee.setEmail("employee-test@example.com");
+        employee = accountRepository.saveAndFlush(employee);
+
+        Account otherEmployee = new Account();
+        otherEmployee.setUsername("other-emp-" + UUID.randomUUID());
+        otherEmployee.setPassword("not-used-by-this-test");
+        otherEmployee.setEmail("other-employee-test@example.com");
+        otherEmployee = accountRepository.saveAndFlush(otherEmployee);
+
+        Account customer = new Account();
+        customer.setUsername("reviewer-" + UUID.randomUUID());
+        customer.setPassword("not-used-by-this-test");
+        customer.setEmail("review-customer-test@example.com");
+        customer.setFullName("Review Customer");
+        customer = accountRepository.saveAndFlush(customer);
+
+        Category category = new Category();
+        category.setName("Employee management " + UUID.randomUUID());
+        category = categoryRepository.saveAndFlush(category);
+
+        Product employeeProduct = createApprovedProduct("Employee's product", category, employee);
+        Product otherProduct = createApprovedProduct("Other employee's product", category, otherEmployee);
+
+        Order order = new Order();
+        order.setOrderCode("DM-EMPLOYEE-" + UUID.randomUUID());
+        order.setCustomer(customer);
+        order.setTotalAmount(new BigDecimal("200000.00"));
+        order.setStatus("PAID");
+        order = orderRepository.saveAndFlush(order);
+
+        saveOrderItem(order, employeeProduct);
+        saveOrderItem(order, otherProduct);
+
+        Order latestOrder = new Order();
+        latestOrder.setOrderCode("DM-LATEST-" + UUID.randomUUID());
+        latestOrder.setCustomer(customer);
+        latestOrder.setTotalAmount(new BigDecimal("100000.00"));
+        latestOrder.setStatus("PAID");
+        latestOrder = orderRepository.saveAndFlush(latestOrder);
+        saveOrderItem(latestOrder, employeeProduct);
+
+        saveReview(customer, employeeProduct, 5);
+        saveReview(customer, otherProduct, 3);
+
+        var employeeOrders = orderService.getEmployeeOrders(employee.getId(), PageRequest.of(0, 10));
+        assertEquals(2, employeeOrders.getTotalElements());
+        assertEquals("Employee's product", employeeOrders.getContent().get(0).productName());
+        assertEquals(latestOrder.getOrderCode(), employeeOrders.getContent().get(0).orderCode());
+
+        var employeeReviews = reviewService.getEmployeeReviews(employee.getId(), PageRequest.of(0, 10));
+        assertEquals(1, employeeReviews.getTotalElements());
+        assertEquals("Employee's product", employeeReviews.getContent().get(0).productName());
+        assertEquals(5, employeeReviews.getContent().get(0).rating());
+        assertEquals(latestOrder.getId(), employeeReviews.getContent().get(0).orderId());
+    }
+
+    private Product createApprovedProduct(String name, Category category, Account employee) {
+        Product product = new Product();
+        product.setName(name);
+        product.setPrice(new BigDecimal("100000.00"));
+        product.setCategory(category);
+        product.setEmployee(employee);
+        product.setModerationStatus(ModerationStatus.APPROVED);
+        product.setSellingStatus(ProductStatus.ON_SALE);
+        return productRepository.saveAndFlush(product);
+    }
+
+    private void saveOrderItem(Order order, Product product) {
+        OrderItem item = new OrderItem();
+        item.setOrder(order);
+        item.setProduct(product);
+        item.setProductName(product.getName());
+        item.setUnitPrice(product.getPrice());
+        orderItemRepository.saveAndFlush(item);
+    }
+
+    private void saveReview(Account customer, Product product, int rating) {
+        Review review = new Review();
+        review.setCustomer(customer);
+        review.setProduct(product);
+        review.setRating(rating);
+        review.setComment("Test review");
+        reviewRepository.saveAndFlush(review);
     }
 }

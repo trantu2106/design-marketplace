@@ -1,12 +1,13 @@
 import axios from "axios";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Download, PackageCheck } from "lucide-react";
+import { Download, PackageCheck, Star } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Header from "@/components/layout/header";
 import { Button } from "@/components/ui/button";
 import { getMyOrders, type Order, type OrderStatus } from "@/services/orderService";
 import { getProductSourceDownload } from "@/services/productService";
+import { getMyReview, upsertProductReview } from "@/services/reviewService";
 
 function formatPrice(value: number) {
     return new Intl.NumberFormat("vi-VN", {
@@ -62,6 +63,39 @@ function OrderCard({
     isDownloading: (productId: number) => boolean;
 }) {
     const navigate = useNavigate();
+    const [reviewProductId, setReviewProductId] = useState<number | null>(null);
+    const [rating, setRating] = useState(5);
+    const [comment, setComment] = useState("");
+    const [reviewMessage, setReviewMessage] = useState("");
+    const reviewMutation = useMutation({
+        mutationFn: ({ productId, value }: {
+            productId: number;
+            value: { rating: number; comment: string };
+        }) => upsertProductReview(productId, value),
+        onSuccess: () => {
+            setReviewMessage("Cảm ơn bạn đã gửi đánh giá.");
+        },
+        onError: (error: unknown) => {
+            setReviewMessage(
+                axios.isAxiosError<{ message?: string }>(error)
+                    ? error.response?.data?.message ?? "Không thể gửi đánh giá."
+                    : error instanceof Error ? error.message : "Không thể gửi đánh giá.",
+            );
+        },
+    });
+
+    const openReview = async (productId: number) => {
+        setReviewProductId(productId);
+        setReviewMessage("");
+        try {
+            const existing = await getMyReview(productId);
+            setRating(existing?.rating ?? 5);
+            setComment(existing?.comment ?? "");
+        } catch {
+            setRating(5);
+            setComment("");
+        }
+    };
 
     return (
         <article className="border border-slate-200 bg-white p-4 sm:p-5">
@@ -80,24 +114,109 @@ function OrderCard({
                             <p className="text-sm font-medium text-slate-800">{item.productName}</p>
                             <p className="mt-1 text-xs text-slate-500">{formatPrice(item.unitPrice)}</p>
                         </div>
-                        {order.status === "PAID" && item.sourceAvailable && (
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                disabled={isDownloading(item.productId)}
-                                onClick={() => onDownloadSource(item.productId)}
-                            >
-                                <Download className="size-4" aria-hidden="true" />
-                                {isDownloading(item.productId) ? "Đang tải..." : "Tải source"}
-                            </Button>
-                        )}
-                        {order.status === "PAID" && !item.sourceAvailable && (
-                            <span className="text-xs text-slate-500">Chưa có file source</span>
+                        {order.status === "PAID" && (
+                            <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+                                {item.sourceAvailable ? (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        disabled={isDownloading(item.productId)}
+                                        onClick={() => onDownloadSource(item.productId)}
+                                    >
+                                        <Download className="size-4" aria-hidden="true" />
+                                        {isDownloading(item.productId) ? "Đang tải..." : "Tải source"}
+                                    </Button>
+                                ) : (
+                                    <span className="text-xs text-slate-500">Chưa có file source</span>
+                                )}
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => void openReview(item.productId)}
+                                >
+                                    <Star className="size-4" aria-hidden="true" />
+                                    Đánh giá
+                                </Button>
+                            </div>
                         )}
                     </li>
                 ))}
             </ul>
+
+            {reviewProductId !== null && (
+                <section className="mt-4 border border-slate-200 bg-slate-50 p-4">
+                    <div className="flex items-start justify-between gap-3">
+                        <div>
+                            <h2 className="font-semibold text-slate-900">Đánh giá sản phẩm</h2>
+                            <p className="mt-1 text-xs text-slate-500">
+                                {order.items.find((item) => item.productId === reviewProductId)?.productName}
+                            </p>
+                        </div>
+                        <button
+                            type="button"
+                            className="text-xs font-semibold text-slate-500 hover:text-slate-800"
+                            onClick={() => setReviewProductId(null)}
+                        >
+                            Đóng
+                        </button>
+                    </div>
+
+                    <div className="mt-3 flex items-center gap-1" aria-label="Chọn số sao">
+                        {[1, 2, 3, 4, 5].map((star) => (
+                            <button
+                                type="button"
+                                key={star}
+                                className="p-0.5"
+                                onClick={() => setRating(star)}
+                                aria-label={`${star} sao`}
+                            >
+                                <Star
+                                    className={`size-6 ${
+                                        star <= rating
+                                            ? "fill-amber-400 text-amber-400"
+                                            : "text-slate-300"
+                                    }`}
+                                    aria-hidden="true"
+                                />
+                            </button>
+                        ))}
+                    </div>
+
+                    <label className="mt-3 block text-sm font-medium text-slate-700" htmlFor={`review-comment-${reviewProductId}`}>
+                        Nhận xét
+                    </label>
+                    <textarea
+                        id={`review-comment-${reviewProductId}`}
+                        value={comment}
+                        maxLength={255}
+                        rows={3}
+                        onChange={(event) => setComment(event.target.value)}
+                        className="mt-1 w-full border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-sky-600"
+                        placeholder="Chia sẻ trải nghiệm của bạn..."
+                    />
+
+                    {reviewMessage && (
+                        <p className="mt-2 text-sm text-slate-700" role="status">
+                            {reviewMessage}
+                        </p>
+                    )}
+
+                    <div className="mt-3 flex justify-end">
+                        <Button
+                            type="button"
+                            disabled={reviewMutation.isPending}
+                            onClick={() => reviewMutation.mutate({
+                                productId: reviewProductId,
+                                value: { rating, comment: comment.trim() },
+                            })}
+                        >
+                            {reviewMutation.isPending ? "Đang gửi..." : "Gửi đánh giá"}
+                        </Button>
+                    </div>
+                </section>
+            )}
 
             <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
                 <span className="text-sm text-slate-600">

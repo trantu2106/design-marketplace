@@ -25,6 +25,8 @@ public class ProductResponse {
     private String rejectionReason;
     private String imageUrl;
     private boolean sourceAvailable;
+    private Long sourceFileSizeBytes;
+    private String sourceMimeType;
 
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
@@ -126,6 +128,22 @@ public class ProductResponse {
 
     public void setSourceAvailable(boolean sourceAvailable) {
         this.sourceAvailable = sourceAvailable;
+    }
+
+    public Long getSourceFileSizeBytes() {
+        return sourceFileSizeBytes;
+    }
+
+    public void setSourceFileSizeBytes(Long sourceFileSizeBytes) {
+        this.sourceFileSizeBytes = sourceFileSizeBytes;
+    }
+
+    public String getSourceMimeType() {
+        return sourceMimeType;
+    }
+
+    public void setSourceMimeType(String sourceMimeType) {
+        this.sourceMimeType = sourceMimeType;
     }
 
     public LocalDateTime getCreatedAt() {

@@ -3,6 +3,7 @@ package com.designmarketplace.service;
 import com.designmarketplace.dto.order.OrderLineResponse;
 import com.designmarketplace.dto.order.OrderRequest;
 import com.designmarketplace.dto.order.OrderResponse;
+import com.designmarketplace.dto.order.EmployeeOrderResponse;
 import com.designmarketplace.entity.Account;
 import com.designmarketplace.entity.Cart;
 import com.designmarketplace.entity.CartItem;
@@ -183,6 +184,35 @@ public class OrderService {
         }
         return orderRepository.searchForAdmin(normalizedKeyword, normalizedStatus, pageable)
                 .map(this::toResponse);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<EmployeeOrderResponse> getEmployeeOrders(Long employeeId, Pageable pageable) {
+        return orderItemRepository.findEmployeeOrderItems(employeeId, pageable)
+                .map(this::toEmployeeOrderResponse);
+    }
+
+    private EmployeeOrderResponse toEmployeeOrderResponse(OrderItem item) {
+        Order order = item.getOrder();
+        Account customer = order.getCustomer();
+        String customerName = customer.getFullName() == null || customer.getFullName().isBlank()
+                ? customer.getUsername()
+                : customer.getFullName();
+        String productName = item.getProductName() == null
+                ? item.getProduct().getName()
+                : item.getProductName();
+        return new EmployeeOrderResponse(
+                item.getId(),
+                order.getId(),
+                order.getOrderCode(),
+                customerName,
+                item.getProductId(),
+                productName,
+                item.getUnitPrice(),
+                order.getStatus(),
+                order.getCreatedAt(),
+                order.getPaidAt()
+        );
     }
 
     private OrderResponse toResponse(Order order) {
