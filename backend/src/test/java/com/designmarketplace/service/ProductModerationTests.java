@@ -20,10 +20,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -33,6 +37,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.mockito.ArgumentCaptor;
@@ -160,6 +168,48 @@ class ProductModerationTests {
         assertEquals(250000L, response.getSourceFileSizeBytes());
         assertEquals("application/pdf", response.getSourceMimeType());
         assertTrue(response.isSourceAvailable());
+    }
+
+    @Test
+    void employeeProductPageLoadsAssetMetadataInOneBatch() {
+        Product firstProduct = productWithStatus(ModerationStatus.APPROVED);
+        Product secondProduct = productWithStatus(ModerationStatus.APPROVED);
+        ReflectionTestUtils.setField(firstProduct, "id", 10L);
+        ReflectionTestUtils.setField(secondProduct, "id", 11L);
+        when(productRepository.findByEmployee_Id(eq(20L), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(
+                        List.of(firstProduct, secondProduct),
+                        PageRequest.of(0, 10),
+                        2
+                ));
+
+        ProductAsset previewAsset = new ProductAsset();
+        previewAsset.setId(1L);
+        previewAsset.setProduct(firstProduct);
+        previewAsset.setAssetType(ProductAsset.ASSET_TYPE_PREVIEW);
+        ProductAsset sourceAsset = new ProductAsset();
+        sourceAsset.setId(2L);
+        sourceAsset.setProduct(firstProduct);
+        sourceAsset.setAssetType(ProductAsset.ASSET_TYPE_SOURCE);
+        sourceAsset.setFileSize(250000L);
+        sourceAsset.setMimeType("application/pdf");
+        when(productAssetRepository.findByProductIdInAndAssetTypeInOrderByProductIdAscIdAsc(
+                List.of(10L, 11L),
+                List.of(ProductAsset.ASSET_TYPE_PREVIEW, ProductAsset.ASSET_TYPE_SOURCE)
+        )).thenReturn(List.of(previewAsset, sourceAsset));
+
+        var response = productService.getEmployeeProducts(20L, PageRequest.of(0, 10));
+
+        assertEquals("/products/10/image", response.getContent().get(0).getImageUrl());
+        assertTrue(response.getContent().get(0).isSourceAvailable());
+        assertEquals(250000L, response.getContent().get(0).getSourceFileSizeBytes());
+        assertNull(response.getContent().get(1).getImageUrl());
+        verify(productAssetRepository).findByProductIdInAndAssetTypeInOrderByProductIdAscIdAsc(
+                List.of(10L, 11L),
+                List.of(ProductAsset.ASSET_TYPE_PREVIEW, ProductAsset.ASSET_TYPE_SOURCE)
+        );
+        verify(productAssetRepository, never())
+                .findFirstByProduct_IdAndAssetTypeOrderByIdAsc(anyLong(), anyString());
     }
 
     @Test

@@ -1,209 +1,246 @@
-import { useState, type FormEvent } from "react";
+import {
+  SlidersHorizontal,
+  ArrowDown,
+  Shapes,
+  LayoutGrid,
+  Palette,
+  Layers,
+  Image,
+  FilterX,
+} from "lucide-react";
 import Header from "@/components/layout/header";
 import ProductCard from "@/components/products/productCard";
-import ProductPagination from "@/components/products/ProductPagination";
+import { ProductImage } from "@/components/products/ProductImage";
+import Pagination from "@/components/products/ProductPagination";
+import { Skeleton } from "@/components/common/Feedback";
 import { Button } from "@/components/ui/button";
 import { useProducts } from "@/hooks/useProducts";
-
-const MAX_PRICE_LIMIT = 2_000_000;
-const PRICE_STEP = 10_000;
-const formatPrice = (price: number) =>
-    `${new Intl.NumberFormat("vi-VN").format(price)} ₫`;
-
+import { useCategories } from "@/hooks/useCategories";
+import { useCart } from "@/hooks/useCart";
+import { useList } from "@/hooks/useList";
+import { useState } from "react";
+import { Link } from "react-router-dom";
 export function HomePage() {
-    const [currentPage, setCurrentPage] = useState(0);
-    const [keyword, setKeyword] = useState("");
-    const [categoryId, setCategoryId] = useState<number | undefined>(undefined);
-    const [minPriceDraft, setMinPriceDraft] = useState(0);
-    const [maxPriceDraft, setMaxPriceDraft] = useState(MAX_PRICE_LIMIT);
-    const [minPrice, setMinPrice] = useState<number | undefined>(undefined);
-    const [maxPrice, setMaxPrice] = useState<number | undefined>(undefined);
-    const [priceError, setPriceError] = useState("");
-    const {
-        data: products,
-        isLoading,
-        isError,
-        refetch,
-    } = useProducts({
-        page: currentPage,
-        size: 12,
-        keyword: keyword || undefined,
-        categoryId: categoryId,
-        minPrice,
-        maxPrice,
-        sellingStatus: "ON_SALE",
-        moderationStatus: "APPROVED",
-    });
+  const { params, update, page, setPage, reset } = useList();
+  const keyword = params.get("keyword") || undefined,
+    categoryId = Number(params.get("categoryId")) || undefined;
+  const sort = ["price,asc", "price,desc"].find((x) => x === params.get("sort")) || "createdAt,desc";
+  const [error, setError] = useState("");
+  const minPrice = params.has("minPrice") ? Number(params.get("minPrice")) : undefined;
+  const maxPrice = params.has("maxPrice") ? Number(params.get("maxPrice")) : undefined;
+  const result = useProducts({ keyword, categoryId, minPrice, maxPrice, page, size: 12, sort });
+  const { data: categories } = useCategories({ page: 0, size: 50, status: "ACTIVE" });
+  const { items } = useCart();
+  const data = result.data,
+    featured = data?.content.filter((p) => p.imageUrl).slice(0, 2);
+  const home = !params.size;
+  return (
+    <>
+      <Header />
+      <main className="wrap space-y-7 pt-6">
+        {home && (
+          <section className="hero">
+            <div>
+              <h1 className="max-w-lg text-4xl leading-[1.15] font-bold lg:text-[46px]">
+                Khám phá kho <br />
+                <span className="text-primary">thiết kế sáng tạo</span>
+              </h1>
+              <p className="mt-3 mb-5 text-slate-600">Tìm mẫu thiết kế phù hợp cho từng ý tưởng của bạn.</p>
+              <Button onClick={() => document.getElementById("catalog")?.scrollIntoView()}>
+                Khám phá ngay <ArrowDown />
+              </Button>
+            </div>
+            <div className="art">
+              {featured?.length ? (
+                featured.map((p) => (
+                  <Link key={p.id} to={"/products/" + p.id}>
+                    <ProductImage productId={p.id} imageUrl={p.imageUrl} alt={p.name} />
+                  </Link>
+                ))
+              ) : (
+                <>
+                  <div />
+                  <div className="grid place-items-center text-primary">
+                    <Palette size={100} />
+                  </div>
+                </>
+              )}
+            </div>
+          </section>
+        )}
+        <div className="categories flex gap-2 overflow-x-auto pb-1">
+          <Button
+            variant={!categoryId ? "default" : "outline"}
+            onClick={() => update({ categoryId: undefined })}
+          >
+            <LayoutGrid />
+            Tất cả
+          </Button>
+          {categories?.content.map((c, i) => {
+            const Icon = [Shapes, Layers, Image, Palette][i % 4];
+            return (
+              <Button
+                key={c.id}
+                variant={categoryId === c.id ? "default" : "outline"}
+                onClick={() => update({ categoryId: c.id })}
+              >
+                <Icon />
+                {c.name}
+              </Button>
+            );
+          })}
+        </div>
+        <section id="catalog" className="scroll-mt-36 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 className="text-2xl font-bold">
+                {keyword
+                  ? "Kết quả tìm kiếm cho “" + keyword + "”"
+                  : home
+                    ? "Sản phẩm mới nhất"
+                    : "Tất cả sản phẩm"}
+              </h2>
+              {data && <p className="mt-1 text-sm text-slate-600">{data.totalElements} sản phẩm</p>}
+            </div>
+            <form
+              key={params.toString()}
+              className="catalog-filters flex max-w-full flex-wrap items-center gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const fd = new FormData(e.currentTarget),
+                  min = String(fd.get("min")),
+                  max = String(fd.get("max"));
+                if (max && Number(min) > Number(max)) {
+                  setError("Giá tối đa cần lớn hơn hoặc bằng giá tối thiểu.");
+                  return;
+                }
+                setError("");
+                update({ minPrice: min, maxPrice: max });
+              }}
+            >
+              <PriceFields initialMin={minPrice} initialMax={maxPrice} />
+              <Button variant="secondary" type="submit">
+                Áp dụng
+              </Button>
+              <select
+                aria-label="Sắp xếp"
+                value={sort}
+                onChange={(e) => update({ sort: e.target.value === "createdAt,desc" ? "" : e.target.value })}
+              >
+                <option value="createdAt,desc">Mới nhất</option>
+                <option value="price,asc">Giá tăng dần</option>
+                <option value="price,desc">Giá giảm dần</option>
+              </select>
+              {!home && (
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    setError("");
+                    reset();
+                  }}
+                >
+                  <FilterX /> Xóa lọc
+                </Button>
+              )}
+              {error && (
+                <p className="basis-full text-sm text-red-700" role="alert">
+                  {error}
+                </p>
+              )}
+            </form>
+          </div>
+          {result.isLoading ? (
+            <Skeleton />
+          ) : result.isError ? (
+            <div className="panel p-8 text-center">
+              Không thể tải sản phẩm. <Button onClick={() => result.refetch()}>Thử lại</Button>
+            </div>
+          ) : !data?.content.length ? (
+            <div className="panel p-12 text-center">
+              Không tìm thấy sản phẩm.{" "}
+              <Button variant="link" onClick={reset}>
+                Xem tất cả
+              </Button>
+            </div>
+          ) : (
+            <div className="grid-products">
+              {data.content.map((p) => (
+                <ProductCard product={p} key={p.id} inCart={items.some((i) => i.productId === p.id)} />
+              ))}
+            </div>
+          )}
+          <Pagination currentPage={page} totalPages={data?.totalPages ?? 0} onPageChange={setPage} />
+        </section>
+      </main>
+    </>
+  );
+}
 
-    const applyPriceFilter = (event: FormEvent<HTMLFormElement>) => {
-        event.preventDefault();
-        if (minPriceDraft > maxPriceDraft) {
-            setPriceError("Giá tối thiểu không được lớn hơn giá tối đa.");
-            return;
-        }
-
-        setPriceError("");
-        setMinPrice(minPriceDraft === 0 ? undefined : minPriceDraft);
-        setMaxPrice(maxPriceDraft === MAX_PRICE_LIMIT ? undefined : maxPriceDraft);
-        setCurrentPage(0);
-    };
-
-    const clearPriceFilter = () => {
-        setMinPriceDraft(0);
-        setMaxPriceDraft(MAX_PRICE_LIMIT);
-        setMinPrice(undefined);
-        setMaxPrice(undefined);
-        setPriceError("");
-        setCurrentPage(0);
-    };
-
-    return (
-        <main>
-            <Header onSearch={(keyword) => {
-                setKeyword(keyword);
-                setCurrentPage(0);
-            }} onSelectCategory={(categoryId) => {
-                setCategoryId(categoryId);
-                setCurrentPage(0);
-            }} />
-            <section className="mx-auto max-w-[1440px] px-4 py-10 sm:px-6 lg:px-8">
-                <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-                    <h1 className="text-2xl font-bold tracking-tight text-slate-950">
-                        Sản phẩm
-                    </h1>
-                    <form
-                        className="grid w-full grid-cols-2 gap-3 sm:w-auto sm:grid-cols-[16rem_auto] sm:items-end"
-                        onSubmit={applyPriceFilter}
-                        aria-label="Lọc sản phẩm theo giá"
-                    >
-                        <div className="col-span-2 sm:col-span-1">
-                            <div className="flex justify-between text-sm font-medium text-slate-700">
-                                <span>Khoảng giá</span>
-                                <span>
-                                    {formatPrice(minPriceDraft)} – {formatPrice(maxPriceDraft)}
-                                    {maxPriceDraft === MAX_PRICE_LIMIT ? "+" : ""}
-                                </span>
-                            </div>
-                            <div className="relative mt-2 h-6">
-                                <div
-                                    className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-slate-200"
-                                    aria-hidden="true"
-                                />
-                                <div
-                                    className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-sky-600"
-                                    style={{
-                                        left: `${(minPriceDraft / MAX_PRICE_LIMIT) * 100}%`,
-                                        width: `${((maxPriceDraft - minPriceDraft) / MAX_PRICE_LIMIT) * 100}%`,
-                                    }}
-                                    aria-hidden="true"
-                                />
-                                <input
-                                    className="price-range-input price-range-min"
-                                    type="range"
-                                    min="0"
-                                    max={maxPriceDraft}
-                                    step={PRICE_STEP}
-                                    value={minPriceDraft}
-                                    onChange={(event) => {
-                                        setMinPriceDraft(Number(event.target.value));
-                                        setPriceError("");
-                                    }}
-                                    aria-label="Giá thấp nhất"
-                                    aria-valuetext={formatPrice(minPriceDraft)}
-                                    aria-invalid={Boolean(priceError)}
-                                    aria-describedby={priceError ? "price-filter-error" : undefined}
-                                />
-                                <input
-                                    className="price-range-input price-range-max"
-                                    type="range"
-                                    min={minPriceDraft}
-                                    max={MAX_PRICE_LIMIT}
-                                    step={PRICE_STEP}
-                                    value={maxPriceDraft}
-                                    onChange={(event) => {
-                                        setMaxPriceDraft(Number(event.target.value));
-                                        setPriceError("");
-                                    }}
-                                    aria-label="Giá cao nhất"
-                                    aria-valuetext={
-                                        maxPriceDraft === MAX_PRICE_LIMIT
-                                            ? `${formatPrice(maxPriceDraft)} trở lên`
-                                            : formatPrice(maxPriceDraft)
-                                    }
-                                    aria-invalid={Boolean(priceError)}
-                                    aria-describedby={priceError ? "price-filter-error" : undefined}
-                                />
-                            </div>
-                            <div className="flex justify-between text-xs text-slate-500">
-                                <span>0 ₫</span>
-                                <span>{formatPrice(MAX_PRICE_LIMIT)}+</span>
-                            </div>
-                        </div>
-                        <div className="col-span-2 flex gap-2 sm:col-span-1">
-                            <Button
-                                type="submit"
-                                className="bg-sky-600 text-white shadow-sm hover:bg-sky-700 hover:shadow-md"
-                            >
-                                Áp dụng
-                            </Button>
-                            <Button type="button" variant="outline" onClick={clearPriceFilter}>
-                                Xóa lọc
-                            </Button>
-                        </div>
-                        {priceError && (
-                            <p
-                                id="price-filter-error"
-                                className="col-span-2 text-sm text-red-600 sm:col-span-2"
-                                role="alert"
-                            >
-                                {priceError}
-                            </p>
-                        )}
-                    </form>
-                </div>
-
-                {isLoading && (
-                    <p className="py-10 text-center text-sm text-slate-500" role="status">
-                        Đang tải sản phẩm...
-                    </p>
-                )}
-
-                {isError && (
-                    <div className="py-10 text-center" role="alert">
-                        <p className="text-sm text-red-600">
-                            Không thể tải danh sách sản phẩm.
-                        </p>
-                        <button
-                            type="button"
-                            className="mt-2 text-sm font-semibold text-sky-700 underline"
-                            onClick={() => void refetch()}
-                        >
-                            Thử lại
-                        </button>
-                    </div>
-                )}
-
-                {!isLoading && !isError && products?.content.length === 0 && (
-                    <p className="py-10 text-center text-sm text-slate-500">
-                        Chưa có sản phẩm nào.
-                    </p>
-                )}
-
-                {products && products.content.length > 0 && (
-                    <>
-                        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                            {products.content.map((product) => (
-                                <ProductCard key={product.id} product={product} />
-                            ))}
-                        </div>
-                        <ProductPagination
-                            currentPage={currentPage}
-                            totalPages={products.totalPages}
-                            onPageChange={setCurrentPage}
-                        />
-                    </>
-                )}
-            </section>
-        </main>
-    );
+function PriceFields({ initialMin, initialMax }: { initialMin?: number; initialMax?: number }) {
+  const [min, setMin] = useState(String(initialMin ?? "")),
+    [max, setMax] = useState(String(initialMax ?? "")),
+    [open, show] = useState(false);
+  const limit = Math.max(2000000, Number(max), Number(min));
+  return (
+    <>
+      <Button
+        variant="outline"
+        type="button"
+        size="icon"
+        aria-expanded={open}
+        aria-label="Điều chỉnh khoảng giá"
+        onClick={() => show(!open)}
+      >
+        <SlidersHorizontal />
+      </Button>
+      <input
+        className="w-28 flex-auto"
+        type="number"
+        min="0"
+        name="min"
+        aria-label="Giá từ"
+        value={min}
+        onChange={(e) => setMin(e.target.value)}
+        placeholder="Giá từ (₫)"
+      />
+      <input
+        className="w-28 flex-auto"
+        type="number"
+        min="0"
+        name="max"
+        aria-label="Giá đến"
+        value={max}
+        onChange={(e) => setMax(e.target.value)}
+        placeholder="Đến (₫)"
+      />
+      {open && (
+        <div className="panel order-last grid basis-full gap-3 p-4 text-sm sm:grid-cols-2">
+          <label>
+            Giá thấp nhất
+            <input
+              type="range"
+              className="block w-full"
+              min={0}
+              max={limit}
+              step={10000}
+              value={Number(min)}
+              onChange={(e) => setMin(String(Math.min(Number(e.target.value), max ? Number(max) : limit)))}
+            />
+          </label>
+          <label>
+            Giá cao nhất
+            <input
+              type="range"
+              className="block w-full"
+              min={0}
+              max={limit}
+              step={10000}
+              value={max ? Number(max) : limit}
+              onChange={(e) => setMax(String(Math.max(Number(e.target.value), Number(min))))}
+            />
+          </label>
+        </div>
+      )}
+    </>
+  );
 }

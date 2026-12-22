@@ -40,6 +40,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @Transactional
 class OrderServiceTests {
     @Autowired
+    private com.designmarketplace.repository.SalesReportRepository salesReport;
+
+    @Autowired
     private AccountRepository accountRepository;
 
     @Autowired
@@ -138,6 +141,18 @@ class OrderServiceTests {
         orderService.payCustomerOrderDemo(customer.getId(), createdOrder.id());
         assertEquals(1, paymentRepository.count());
 
+        var today = java.time.LocalDate.now();
+        var daily = salesReport.report(today, today);
+        assertEquals(1, daily.days().size());
+        assertEquals(1, daily.days().getFirst().orders());
+        assertEquals(1, daily.days().getFirst().paid());
+        assertEquals(0, daily.days().getFirst().revenue().compareTo(new BigDecimal("125000")));
+        assertEquals(1, daily.productsSold());
+        assertEquals(product.getId(), daily.top().getFirst().id());
+        assertTrue(salesReport.report(today.minusDays(1), today.minusDays(1)).days().isEmpty());
+        assertEquals(0, orderService.getCustomerOrders(customer.getId(), "CANCELLED", PageRequest.of(0, 10)).getTotalElements());
+        assertEquals(0, orderService.getAdminOrders(null, null, today.minusDays(1), today.minusDays(1),
+                PageRequest.of(0, 10)).getTotalElements());
         var paidReport = adminReportService.getSummary();
         assertEquals(new BigDecimal("125000.00"), paidReport.paidRevenue());
         assertEquals(1, paidReport.paidOrders());

@@ -1,5 +1,20 @@
 # Getting Started
 
+### Run the backend
+
+Copy `.env.example` to `.env` once with `Copy-Item .env.example .env`, then fill
+in the Railway public database connection values and a JWT secret in `.env`.
+Keep `.env` private; it is ignored by Git.
+
+From the `backend` folder, start the app with:
+
+```powershell
+.\run-backend.cmd
+```
+
+The script loads `.env` and starts Spring Boot. The terminal stays open while
+the backend is running; stop it with `Ctrl+C`.
+
 ### Reference Documentation
 For further reference, please consider the following sections:
 

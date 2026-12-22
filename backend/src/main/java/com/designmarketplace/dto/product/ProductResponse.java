@@ -18,6 +18,10 @@ public class ProductResponse {
     private String categoryName;
 
     private Long employeeId;
+    private String employeeName;
+
+    public String getEmployeeName() { return employeeName; }
+    public void setEmployeeName(String employeeName) { this.employeeName = employeeName; }
 
     private ModerationStatus moderationStatus;
     private ProductStatus sellingStatus;

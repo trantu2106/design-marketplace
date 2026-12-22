@@ -193,6 +193,8 @@ public class ProductController {
 
     @GetMapping("/employee")
     public ResponseEntity<Page<ProductResponse>> getEmployeeProducts(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) ModerationStatus moderationStatus,
             @AuthenticationPrincipal AccountPrincipal principal,
             @PageableDefault(
                     size = 10,
@@ -201,7 +203,7 @@ public class ProductController {
             ) Pageable pageable
     ) {
         Page<ProductResponse> response =
-                productService.getEmployeeProducts(principal.getId(), pageable);
+                productService.getEmployeeProducts(principal.getId(), keyword, moderationStatus, pageable);
 
         return ResponseEntity.ok(response);
     }

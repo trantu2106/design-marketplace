@@ -1,4 +1,3 @@
-
 export type ModerationStatus = "PENDING" | "APPROVED" | "REJECTED";
 
 export type ProductStatus = "ON_SALE" | "STOPPED" | "HIDDEN";
@@ -11,6 +10,7 @@ export interface ProductResponse {
   categoryId: number;
   categoryName?: string;
   employeeId: number;
+  employeeName?: string | null;
   imageUrl: string | null;
   sourceAvailable: boolean;
   sourceFileSizeBytes: number | null;

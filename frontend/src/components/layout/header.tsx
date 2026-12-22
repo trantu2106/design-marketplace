@@ -1,136 +1,221 @@
-import { ChevronDown, LogOut, Search, ShoppingBag, ShoppingCart, UserRound } from "lucide-react";
+import {
+  Layers,
+  LayoutDashboard,
+  Plus,
+  LogOut,
+  Search,
+  ShoppingBag,
+  ShoppingCart,
+  UserRound,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import CategoryDropdown from "@/components/common/CategoryDropdown";
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useLayoutEffect, useState } from "react";
+import { Link, useLocation, useNavigationType, useNavigate } from "react-router-dom";
 import { useCart } from "@/hooks/useCart";
 import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-interface HeaderProps {
-    onSearch:(keyword: string) => void;
-    onSelectCategory: (categoryId: number|undefined) => void;
+import { account as readAccount } from "@/lib/market";
+import { useLogout } from "@/hooks/useLogout";
+import { useCategories } from "@/hooks/useCategories";
+export function Brand() {
+  return (
+    <Link className="brand" aria-label="DesignMarket" to="/">
+      <Layers />
+      <span>
+        Design<span className="text-primary">Market</span>
+      </span>
+    </Link>
+  );
 }
 
-export default function Header( { onSearch, onSelectCategory }: HeaderProps) {
-    const navigate = useNavigate();
-    const { items: cartItems } = useCart();
-    const cartCount = cartItems.length;
-    const [isCategoryOpen, setIsCategoryOpen] = useState(false);
-    const [searchKeyword, setSearchKeyword] = useState("");
-    const accountJson = localStorage.getItem("account");
-    const account = accountJson
-        ? JSON.parse(accountJson) as { username: string; roleName?: string | null }
-        : null;
-
-    const handleLogout = () => {
-        localStorage.removeItem("accessToken");
-        localStorage.removeItem("account");
-        navigate("/auth", { replace: true });
+export default function Header() {
+  const navigate = useNavigate(),
+    logout = useLogout();
+  const { items } = useCart();
+  const [open, setOpen] = useState(false);
+  const { search, pathname } = useLocation();
+  const account = readAccount(),
+    role = account?.roleName?.toUpperCase();
+  function filter(name: string, value: string) {
+    const p = new URLSearchParams(pathname === "/" ? search : "");
+    p.delete("page");
+    if (value) p.set(name, value);
+    else p.delete(name);
+    navigate("/?" + p);
+  }
+  return (
+    <header className="sticky top-0 z-40 border-b bg-white">
+      <div className="wrap store-nav">
+        <Brand />
+        <CategoryDropdown
+          open={open}
+          onOpenChange={setOpen}
+          onSelectCategory={(id) => filter("categoryId", String(id ?? ""))}
+        />
+        <form
+          key={search}
+          className="relative min-w-0 flex-1"
+          role="search"
+          onSubmit={(e) => {
+            e.preventDefault();
+            filter("keyword", String(new FormData(e.currentTarget).get("q")).trim());
+          }}
+        >
+          <Input
+            aria-label="Tìm kiếm thiết kế"
+            name="q"
+            defaultValue={new URLSearchParams(search).get("keyword") || ""}
+            type="search"
+            placeholder="Tìm kiếm sản phẩm thiết kế…"
+            className="w-full pr-12"
+          />
+          <button aria-label="Tìm kiếm" className="absolute inset-y-0 right-0 px-3 text-primary">
+            <Search size={20} />
+          </button>
+        </form>
+        {account ? (
+          <>
+            {role === "EMPLOYEE" && (
+              <Link
+                className="hidden items-center gap-1 text-sm font-semibold text-primary lg:flex"
+                to="/employee/products/new"
+              >
+                <Plus size={17} />
+                Đăng bán
+              </Link>
+            )}
+            {(role === "EMPLOYEE" || role === "ADMIN") && (
+              <Link
+                aria-label="Trang quản lý"
+                className="flex items-center gap-2 rounded-lg bg-sky-50 p-2.5 text-sm font-semibold text-sky-700"
+                to={role === "ADMIN" ? "/admin" : "/employee"}
+              >
+                <LayoutDashboard size={18} />
+                <span className="hidden lg:inline">{role === "ADMIN" ? "Quản trị" : "Quản lý"}</span>
+              </Link>
+            )}
+            <Link aria-label={"Giỏ hàng, " + items.length + " sản phẩm"} className="relative p-2" to="/cart">
+              <ShoppingCart size={21} />
+              {items.length > 0 && (
+                <span className="absolute -right-1 -top-1 rounded-full bg-primary px-1.5 text-xs text-white">
+                  {items.length}
+                </span>
+              )}
+            </Link>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                aria-label="Mở menu tài khoản"
+                className="flex items-center gap-2 rounded-full bg-slate-100 p-2.5"
+              >
+                <UserRound size={19} />
+                <span className="hidden max-w-32 truncate text-sm xl:block">{account.username}</span>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-60">
+                <p className="border-b px-3 py-2 font-semibold">{account.fullName || account.username}</p>
+                {role === "EMPLOYEE" && (
+                  <DropdownMenuItem onClick={() => navigate("/employee/products/new")}>
+                    <Plus />
+                    Đăng bán sản phẩm
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem onClick={() => navigate("/account")}>
+                  <UserRound />
+                  Tài khoản của tôi
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => navigate("/account/orders")}>
+                  <ShoppingBag />
+                  Lịch sử mua hàng
+                </DropdownMenuItem>
+                <hr className="my-1" />
+                <DropdownMenuItem className="logout" onClick={logout}>
+                  <LogOut />
+                  Đăng xuất
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </>
+        ) : (
+          <>
+            <Link className="text-sm font-medium" to="/auth">
+              Đăng nhập
+            </Link>
+            <Button onClick={() => navigate("/auth?mode=register")}>Đăng ký</Button>
+          </>
+        )}
+      </div>
+    </header>
+  );
+}
+export function Footer() {
+  const { pathname } = useLocation();
+  return /^\/(admin|employee|auth)/.test(pathname) ? null : <StoreFooter />;
+}
+function StoreFooter() {
+  const { data } = useCategories({ page: 0, size: 50, status: "ACTIVE" });
+  return (
+    <footer className="mt-12 border-t bg-white py-10">
+      <div className="wrap grid gap-7 text-sm sm:grid-cols-[2fr_1fr_1fr]">
+        <div>
+          <Brand />
+          <p className="mt-3 text-slate-600">Kho thiết kế số cho những ý tưởng của bạn.</p>
+          <p className="mt-3">© {new Date().getFullYear()} DesignMarket</p>
+        </div>
+        <div className="grid content-start gap-2">
+          <b>Danh mục</b>
+          {data?.content.map((c) => (
+            <Link key={c.id} to={"/?categoryId=" + c.id}>
+              {c.name}
+            </Link>
+          ))}
+        </div>
+        <div className="grid content-start gap-2">
+          <b>Mua sắm</b>
+          <Link to="/cart">Giỏ hàng</Link>
+          <Link to="/account/orders">Lịch sử mua hàng</Link>
+          <Link to="/account">Thông tin cá nhân</Link>
+        </div>
+      </div>
+    </footer>
+  );
+}
+export function ScrollPosition() {
+  const location = useLocation(),
+    action = useNavigationType();
+  useEffect(() => {
+    history.scrollRestoration = "manual";
+    return () => {
+      history.scrollRestoration = "auto";
     };
-    const handleCategoryOpenChange = (open: boolean) => {
-        setIsCategoryOpen(open);
+  }, []);
+  useLayoutEffect(() => {
+    const key = "scroll:" + location.key;
+    const y =
+      action === "POP"
+        ? Number(sessionStorage.getItem(key))
+        : location.state?.keepScroll
+          ? window.scrollY
+          : 0;
+    window.scrollTo(0, y);
+    const observer = new ResizeObserver(() => {
+      if (y && scrollY < y) {
+        window.scrollTo(0, y);
+      }
+      if (scrollY >= y) observer.disconnect();
+    });
+    observer.observe(document.body);
+    const timer = setTimeout(() => observer.disconnect(), 1800);
+    return () => {
+      clearTimeout(timer);
+      observer.disconnect();
+      sessionStorage.setItem(key, String(window.scrollY));
     };
-
-    return (
-        <header className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/95 shadow-[0_1px_12px_rgba(15,23,42,0.04)] backdrop-blur-md">
-            <div className="mx-auto flex h-20 max-w-[1440px] items-center gap-4 px-4 sm:px-6 lg:px-8 ">
-                <a
-                    href="/"
-                    className="flex shrink-0 items-center gap-2.5 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-sky-500/30"
-                    aria-label="Trang chủ"
-                >
-                    <span className="hidden text-xl font-bold tracking-tight text-slate-950 sm:block">
-                        Design<span className="text-sky-600">Market</span>
-                    </span>
-                </a>
-
-                <CategoryDropdown
-                    open={isCategoryOpen}
-                    onOpenChange={handleCategoryOpenChange}
-                    onSelectCategory={onSelectCategory}
-                />
-
-                <form
-                    className="mx-auto flex h-11 max-w-2xl flex-1 items-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 transition-all focus-within:border-sky-500 focus-within:bg-white focus-within:ring-4 focus-within:ring-sky-500/10"
-                    role="search"
-                    onSubmit={(e) => {
-                        e.preventDefault();
-                        onSearch(searchKeyword.trim());
-                    }}
-                >
-                    <Input
-                        placeholder="Tìm kiếm sản phẩm, danh mục..."
-                        className="h-full flex-1 border-0 bg-transparent px-4 text-sm shadow-none placeholder:text-slate-400 focus-visible:ring-0"
-                        aria-label="Tìm kiếm"
-                        value={searchKeyword}
-                        onChange={(e) => setSearchKeyword(e.target.value)}
-                    />
-                    <button
-                        type="submit"
-                        className="m-1 grid size-9 shrink-0 place-items-center rounded-lg bg-slate-950 text-white transition-colors hover:bg-sky-600 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-sky-500/30"
-                        aria-label="Tìm kiếm"
-                        
-                    >
-                        <Search className="h-4 w-4" />
-                    </button>
-                </form>
-
-                <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-                    <Button
-                        variant="ghost"
-                        size="icon-lg"
-                        className="relative rounded-full text-slate-600 hover:bg-slate-100"
-                        aria-label={cartCount > 0 ? `Giỏ hàng, ${cartCount} sản phẩm` : "Giỏ hàng"}
-                        onClick={() => navigate("/cart")}
-                    >
-                        <ShoppingCart className="h-5 w-5" />
-                        {cartCount > 0 && (
-                            <span className="absolute -right-0.5 -top-0.5 grid min-h-5 min-w-5 place-items-center rounded-full bg-sky-600 px-1 text-[10px] font-bold text-white ring-2 ring-white">
-                                {cartCount > 99 ? "99+" : cartCount}
-                            </span>
-                        )}
-                    </Button>
-                    <span className="mx-1 hidden h-7 w-px bg-slate-200 sm:block" />
-                    <DropdownMenu>
-                        <DropdownMenuTrigger
-                            className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-full border border-slate-200 bg-white px-3 text-slate-700 shadow-sm hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-sky-500/30 xl:h-11 xl:rounded-xl xl:px-4"
-                            aria-label="Mở menu tài khoản"
-                        >
-                            <UserRound className="h-4 w-4" />
-                            <span className="hidden xl:inline">
-                                {account?.username ?? "Tài khoản"}
-                            </span>
-                            <ChevronDown className="hidden h-3.5 w-3.5 text-slate-400 xl:inline" />
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-48">
-                            {account?.roleName && ["ADMIN", "EMPLOYEE"].includes(account.roleName.toUpperCase()) && (
-                                <DropdownMenuItem onClick={() => navigate(account.roleName?.toUpperCase() === "ADMIN" ? "/admin" : "/employee")}>
-                                    <UserRound />
-                                    Trang quản lý
-                                </DropdownMenuItem>
-                            )}
-                            <DropdownMenuItem onClick={() => navigate("/account")}>
-                                <UserRound />
-                                Tài khoản của tôi
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => navigate("/account/orders")}>
-                                <ShoppingBag />
-                                Lịch sử mua hàng
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={handleLogout}>
-                                <LogOut />
-                                Đăng xuất
-                            </DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
-                </div>
-            </div>
-        </header>
-    );
+  }, [location.key, location.state, action]);
+  return null;
 }

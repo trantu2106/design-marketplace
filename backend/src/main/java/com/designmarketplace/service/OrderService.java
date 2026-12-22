@@ -122,7 +122,12 @@ public class OrderService {
 
     @Transactional(readOnly = true)
     public Page<OrderResponse> getCustomerOrders(Long customerId, Pageable pageable) {
-        return orderRepository.findCustomerOrders(customerId, pageable)
+        return getCustomerOrders(customerId, null, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<OrderResponse> getCustomerOrders(Long customerId, String status, Pageable pageable) {
+        return orderRepository.findCustomerOrders(customerId, status, pageable)
                 .map(this::toResponse);
     }
 
@@ -174,6 +179,12 @@ public class OrderService {
 
     @Transactional(readOnly = true)
     public Page<OrderResponse> getAdminOrders(String keyword, String status, Pageable pageable) {
+        return getAdminOrders(keyword, status, null, null, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<OrderResponse> getAdminOrders(String keyword, String status, java.time.LocalDate from,
+                                               java.time.LocalDate to, Pageable pageable) {
         String normalizedKeyword = normalizeOptional(keyword);
         String normalizedStatus = normalizeOptional(status);
         if (normalizedStatus != null) {
@@ -182,7 +193,9 @@ public class OrderService {
                 throw new IllegalArgumentException("Trạng thái đơn hàng không hợp lệ");
             }
         }
-        return orderRepository.searchForAdmin(normalizedKeyword, normalizedStatus, pageable)
+        return orderRepository.searchForAdmin(normalizedKeyword, normalizedStatus,
+                from == null ? null : from.atStartOfDay(),
+                to == null ? null : to.plusDays(1).atStartOfDay(), pageable)
                 .map(this::toResponse);
     }
 

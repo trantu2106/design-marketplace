@@ -40,10 +40,10 @@ public class AdminProductController {
             @PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC)
             Pageable pageable
     ) {
-        return ResponseEntity.ok(productService.getProductsByModerationStatus(
+        return ResponseEntity.ok(productService.withEmployeeNames(productService.getProductsByModerationStatus(
                 ModerationStatus.PENDING,
                 pageable
-        ));
+        )));
     }
 
     @GetMapping("/{id}")
@@ -75,7 +75,7 @@ public class AdminProductController {
             @PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC)
             Pageable pageable
     ) {
-        return ResponseEntity.ok(productService.searchProducts(
+        return ResponseEntity.ok(productService.withEmployeeNames(productService.searchProducts(
                 keyword,
                 categoryId,
                 minPrice,
@@ -83,6 +83,6 @@ public class AdminProductController {
                 moderationStatus,
                 sellingStatus,
                 pageable
-        ));
+        )));
     }
 }

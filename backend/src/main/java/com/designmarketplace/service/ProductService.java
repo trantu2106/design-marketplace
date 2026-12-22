@@ -1,4 +1,3 @@
-
 package com.designmarketplace.service;
 
 import com.designmarketplace.dto.product.ProductRequest;
@@ -29,6 +28,10 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 @Service
 public class ProductService {
@@ -140,7 +143,10 @@ public class ProductService {
 
     @Transactional(readOnly = true)
     public ProductResponse getAdminProductById(Long productId) {
-        return mapToResponse(getProductOrThrow(productId));
+        Product product = getProductOrThrow(productId);
+        ProductResponse response = mapToResponse(product);
+        response.setEmployeeName(displayName(product.getEmployee()));
+        return response;
     }
 
     @Transactional(readOnly = true)
@@ -148,8 +154,7 @@ public class ProductService {
             ModerationStatus moderationStatus,
             Pageable pageable
     ) {
-        return productRepository.findByModerationStatus(moderationStatus, pageable)
-                .map(this::mapToResponse);
+        return mapPageToResponse(productRepository.findByModerationStatus(moderationStatus, pageable));
     }
 
     @Transactional
@@ -190,7 +195,7 @@ public class ProductService {
 
         String normalizedKeyword = normalizeKeyword(keyword);
 
-        return productRepository.searchProducts(
+        return mapPageToResponse(productRepository.searchProducts(
                 normalizedKeyword,
                 categoryId,
                 minPrice,
@@ -198,7 +203,7 @@ public class ProductService {
                 moderationStatus,
                 sellingStatus,
                 pageable
-        ).map(this::mapToResponse);
+        ));
     }
 
     @Transactional(readOnly = true)
@@ -206,8 +211,7 @@ public class ProductService {
             Long employeeId,
             Pageable pageable
     ) {
-        return productRepository.findByEmployee_Id(employeeId, pageable)
-                .map(this::mapToResponse);
+        return mapPageToResponse(productRepository.findByEmployee_Id(employeeId, pageable));
     }
 
     @Transactional(readOnly = true)
@@ -429,7 +433,65 @@ public class ProductService {
         return asset;
     }
 
+    private String displayName(Account employee) {
+        return employee.getFullName() == null || employee.getFullName().isBlank()
+                ? employee.getUsername() : employee.getFullName();
+    }
+
+    // Only admin list endpoints request employee names. Keep public DTOs anonymous.
+    @Transactional(readOnly = true)
+    public Page<ProductResponse> withEmployeeNames(Page<ProductResponse> page) {
+        var ids = page.getContent().stream().map(ProductResponse::getEmployeeId).distinct().toList();
+        Map<Long, String> names = new HashMap<>();
+        accountRepository.findAllById(ids).forEach(account -> names.put(account.getId(), displayName(account)));
+        page.forEach(item -> item.setEmployeeName(names.get(item.getEmployeeId())));
+        return page;
+    }
+
+    private Page<ProductResponse> mapPageToResponse(Page<Product> products) {
+        List<Long> productIds = products.getContent().stream()
+                .map(Product::getId)
+                .filter(Objects::nonNull)
+                .toList();
+        Map<Long, Map<String, ProductAsset>> assetsByProductId = new HashMap<>();
+
+        if (!productIds.isEmpty()) {
+            productAssetRepository.findByProductIdInAndAssetTypeInOrderByProductIdAscIdAsc(
+                            productIds,
+                            List.of(ProductAsset.ASSET_TYPE_PREVIEW, ProductAsset.ASSET_TYPE_SOURCE)
+                    )
+                    .forEach(asset -> assetsByProductId
+                            .computeIfAbsent(asset.getProductId(), ignored -> new HashMap<>())
+                            .putIfAbsent(asset.getAssetType(), asset));
+        }
+
+        return products.map(product -> mapToResponse(
+                product,
+                assetsByProductId.getOrDefault(product.getId(), Map.of())
+        ));
+    }
+
     private ProductResponse mapToResponse(Product product) {
+        Map<String, ProductAsset> assetsByType = new HashMap<>();
+        if (product.getId() != null) {
+            productAssetRepository.findFirstByProduct_IdAndAssetTypeOrderByIdAsc(
+                            product.getId(),
+                            ProductAsset.ASSET_TYPE_PREVIEW
+                    )
+                    .ifPresent(asset -> assetsByType.put(ProductAsset.ASSET_TYPE_PREVIEW, asset));
+            productAssetRepository.findFirstByProduct_IdAndAssetTypeOrderByIdAsc(
+                            product.getId(),
+                            ProductAsset.ASSET_TYPE_SOURCE
+                    )
+                    .ifPresent(asset -> assetsByType.put(ProductAsset.ASSET_TYPE_SOURCE, asset));
+        }
+        return mapToResponse(product, assetsByType);
+    }
+
+    private ProductResponse mapToResponse(
+            Product product,
+            Map<String, ProductAsset> assetsByType
+    ) {
         ProductResponse response = new ProductResponse();
 
         response.setId(product.getId());
@@ -445,20 +507,11 @@ public class ProductService {
         response.setModerationStatus(product.getModerationStatus());
         response.setSellingStatus(product.getSellingStatus());
         response.setRejectionReason(product.getRejectionReason());
-        response.setImageUrl(product.getId() == null
+        ProductAsset previewAsset = assetsByType.get(ProductAsset.ASSET_TYPE_PREVIEW);
+        response.setImageUrl(previewAsset == null
                 ? null
-                : productAssetRepository.findFirstByProduct_IdAndAssetTypeOrderByIdAsc(
-                                product.getId(),
-                                ProductAsset.ASSET_TYPE_PREVIEW
-                        )
-                        .map(asset -> "/products/" + product.getId() + "/image")
-                        .orElse(null));
-        ProductAsset sourceAsset = product.getId() == null
-                ? null
-                : productAssetRepository.findFirstByProduct_IdAndAssetTypeOrderByIdAsc(
-                        product.getId(),
-                        ProductAsset.ASSET_TYPE_SOURCE
-                ).orElse(null);
+                : "/products/" + product.getId() + "/image");
+        ProductAsset sourceAsset = assetsByType.get(ProductAsset.ASSET_TYPE_SOURCE);
         response.setSourceAvailable(sourceAsset != null);
         response.setSourceFileSizeBytes(sourceAsset == null ? null : sourceAsset.getFileSize());
         response.setSourceMimeType(sourceAsset == null ? null : sourceAsset.getMimeType());
@@ -477,5 +530,12 @@ public class ProductService {
         }
 
         return keyword.trim();
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ProductResponse> getEmployeeProducts(Long employeeId, String keyword,
+                                                      ModerationStatus status, Pageable pageable) {
+        if (keyword == null && status == null) return getEmployeeProducts(employeeId, pageable);
+        return mapPageToResponse(productRepository.searchEmployeeProducts(employeeId, keyword, status, pageable));
     }
 }

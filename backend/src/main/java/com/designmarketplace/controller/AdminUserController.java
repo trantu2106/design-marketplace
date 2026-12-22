@@ -37,10 +37,12 @@ public class AdminUserController {
     @GetMapping
     public ResponseEntity<Page<AdminUserResponse>> getUsers(
             @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String role,
+            @RequestParam(required = false) String status,
             @PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC)
             Pageable pageable
     ) {
-        return ResponseEntity.ok(adminUserService.getUsers(keyword, pageable));
+        return ResponseEntity.ok(adminUserService.getUsers(keyword, role, status, pageable));
     }
 
     @GetMapping("/{id}")

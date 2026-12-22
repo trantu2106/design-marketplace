@@ -1,0 +1,9 @@
+# Editor settings
+/.vscode/
+/.idea/
+
+# Build output
+/target/
+
+# Local screenshots and reports
+/ui-review/

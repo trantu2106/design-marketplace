@@ -40,11 +40,12 @@ public class OrderController {
 
     @GetMapping
     public ResponseEntity<Page<OrderResponse>> getCustomerOrders(
+            @org.springframework.web.bind.annotation.RequestParam(required = false) String status,
             @AuthenticationPrincipal AccountPrincipal principal,
             @PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC)
             Pageable pageable
     ) {
-        return ResponseEntity.ok(orderService.getCustomerOrders(principal.getId(), pageable));
+        return ResponseEntity.ok(orderService.getCustomerOrders(principal.getId(), status, pageable));
     }
 
     @GetMapping("/{id}")

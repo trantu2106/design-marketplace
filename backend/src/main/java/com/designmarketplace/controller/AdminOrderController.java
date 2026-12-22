@@ -29,9 +29,11 @@ public class AdminOrderController {
     public ResponseEntity<Page<OrderResponse>> getOrders(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String status,
+            @RequestParam(required = false) java.time.LocalDate from,
+            @RequestParam(required = false) java.time.LocalDate to,
             @PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC)
             Pageable pageable
     ) {
-        return ResponseEntity.ok(orderService.getAdminOrders(keyword, status, pageable));
+        return ResponseEntity.ok(orderService.getAdminOrders(keyword, status, from, to, pageable));
     }
 }

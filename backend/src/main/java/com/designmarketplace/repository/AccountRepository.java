@@ -14,13 +14,16 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
     @EntityGraph(attributePaths = "role")
     @Query("""
             SELECT account FROM Account account
-            WHERE :keyword IS NULL
+            WHERE (:role IS NULL OR account.role.name = :role)
+                AND (:status IS NULL OR account.status = :status)
+                AND (:keyword IS NULL
                 OR LOWER(account.username) LIKE LOWER(CONCAT('%', :keyword, '%'))
                 OR LOWER(COALESCE(account.fullName, '')) LIKE LOWER(CONCAT('%', :keyword, '%'))
                 OR LOWER(COALESCE(account.email, '')) LIKE LOWER(CONCAT('%', :keyword, '%'))
-                OR LOWER(COALESCE(account.phone, '')) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                OR LOWER(COALESCE(account.phone, '')) LIKE LOWER(CONCAT('%', :keyword, '%')))
             """)
-    Page<Account> searchForAdmin(@Param("keyword") String keyword, Pageable pageable);
+    Page<Account> searchForAdmin(@Param("keyword") String keyword, @Param("role") String role,
+                                 @Param("status") String status, Pageable pageable);
 
     @EntityGraph(attributePaths = "role")
     Optional<Account> findWithRoleById(Long id);

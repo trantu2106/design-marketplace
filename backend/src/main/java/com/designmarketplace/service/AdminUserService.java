@@ -26,10 +26,15 @@ public class AdminUserService {
 
     @Transactional(readOnly = true)
     public Page<AdminUserResponse> getUsers(String keyword, Pageable pageable) {
+        return getUsers(keyword, null, null, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<AdminUserResponse> getUsers(String keyword, String role, String status, Pageable pageable) {
         String normalizedKeyword = keyword == null || keyword.isBlank()
                 ? null
                 : keyword.trim();
-        return accountRepository.searchForAdmin(normalizedKeyword, pageable)
+        return accountRepository.searchForAdmin(normalizedKeyword, role, status, pageable)
                 .map(account -> new AdminUserResponse(
                         account.getId(),
                         account.getUsername(),

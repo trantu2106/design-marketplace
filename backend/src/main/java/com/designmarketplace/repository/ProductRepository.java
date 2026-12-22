@@ -41,4 +41,13 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
 
 
+
+    @Query("""
+            SELECT p FROM Product p WHERE p.employee.id = :employeeId
+            AND (:keyword IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%')))
+            AND (:status IS NULL OR p.moderationStatus = :status)
+            """)
+    Page<Product> searchEmployeeProducts(@Param("employeeId") Long employeeId,
+                                         @Param("keyword") String keyword,
+                                         @Param("status") ModerationStatus status, Pageable pageable);
 }

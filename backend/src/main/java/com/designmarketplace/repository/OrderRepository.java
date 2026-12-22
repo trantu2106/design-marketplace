@@ -17,11 +17,11 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
             value = """
                     SELECT purchaseOrder FROM Order purchaseOrder
                     JOIN FETCH purchaseOrder.customer customer
-                    WHERE customer.id = :customerId
+                    WHERE customer.id = :customerId AND (:status IS NULL OR purchaseOrder.status = :status)
                     """,
-            countQuery = "SELECT COUNT(purchaseOrder) FROM Order purchaseOrder WHERE purchaseOrder.customer.id = :customerId"
+            countQuery = "SELECT COUNT(purchaseOrder) FROM Order purchaseOrder WHERE purchaseOrder.customer.id = :customerId AND (:status IS NULL OR purchaseOrder.status = :status)"
     )
-    Page<Order> findCustomerOrders(@Param("customerId") Long customerId, Pageable pageable);
+    Page<Order> findCustomerOrders(@Param("customerId") Long customerId, @Param("status") String status, Pageable pageable);
 
     @Query("""
             SELECT purchaseOrder FROM Order purchaseOrder
@@ -49,6 +49,8 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
                     SELECT purchaseOrder FROM Order purchaseOrder
                     JOIN FETCH purchaseOrder.customer customer
                     WHERE (:status IS NULL OR UPPER(purchaseOrder.status) = :status)
+                        AND (:startDate IS NULL OR purchaseOrder.createdAt >= :startDate)
+                        AND (:endDate IS NULL OR purchaseOrder.createdAt < :endDate)
                         AND (:keyword IS NULL
                             OR LOWER(purchaseOrder.orderCode) LIKE LOWER(CONCAT('%', :keyword, '%'))
                             OR LOWER(customer.username) LIKE LOWER(CONCAT('%', :keyword, '%'))
@@ -59,6 +61,8 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
                     SELECT COUNT(purchaseOrder) FROM Order purchaseOrder
                     JOIN purchaseOrder.customer customer
                     WHERE (:status IS NULL OR UPPER(purchaseOrder.status) = :status)
+                        AND (:startDate IS NULL OR purchaseOrder.createdAt >= :startDate)
+                        AND (:endDate IS NULL OR purchaseOrder.createdAt < :endDate)
                         AND (:keyword IS NULL
                             OR LOWER(purchaseOrder.orderCode) LIKE LOWER(CONCAT('%', :keyword, '%'))
                             OR LOWER(customer.username) LIKE LOWER(CONCAT('%', :keyword, '%'))
@@ -69,6 +73,8 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     Page<Order> searchForAdmin(
             @Param("keyword") String keyword,
             @Param("status") String status,
+            @Param("startDate") java.time.LocalDateTime startDate,
+            @Param("endDate") java.time.LocalDateTime endDate,
             Pageable pageable
     );
 
