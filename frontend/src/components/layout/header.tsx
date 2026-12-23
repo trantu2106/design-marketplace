@@ -165,7 +165,7 @@ function StoreFooter() {
         <div>
           <Brand />
           <p className="mt-3 text-slate-600">Kho thiết kế số cho những ý tưởng của bạn.</p>
-          <p className="mt-3">© {new Date().getFullYear()} DesignMarket</p>
+          <p className="mt-3">Đồ án số 2 - nhóm số 14 - PTITHCM</p>
         </div>
         <div className="grid content-start gap-2">
           <b>Danh mục</b>
